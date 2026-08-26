@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Aventura Espacial · Aprende Jugando</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#140b33;
+    --bg-deep2:#241454;
+    --bg-deep3:#3a2170;
+    --coral:#ff6e6c;
+    --coral-dark:#e3504e;
+    --yellow:#ffd65a;
+    --yellow-dark:#e8b93a;
+    --teal:#4fd6cc;
+    --teal-dark:#2fb3a9;
+    --purple:#b18cff;
+    --purple-dark:#9269e8;
+    --white:#fffaf3;
+    --ink:#1c1240;
+    --card:#2b1a5e;
+    --radius-lg:32px;
+    --radius-md:22px;
+    --radius-sm:14px;
+    --shadow-pop:0 10px 0 rgba(0,0,0,.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:'Nunito',sans-serif;
+    background:radial-gradient(ellipse at 30% 0%, var(--bg-deep3), var(--bg-deep) 60%);
+    color:var(--white);
+    overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  h1,h2,h3,.display{font-family:'Baloo 2',sans-serif;}
+  #app{position:relative;width:100vw;height:100vh;overflow:hidden;}
+  canvas#stars-bg{position:absolute;inset:0;width:100%;height:100%;z-index:0;}
+
+  .planet{position:absolute;border-radius:50%;filter:blur(0px);opacity:.9;pointer-events:none;z-index:0;}
+  .planet.p1{width:180px;height:180px;background:radial-gradient(circle at 35% 30%, #ffb37a, #d9622f 70%);top:8%;left:-40px;box-shadow:0 0 60px rgba(255,140,70,.35);animation:float1 9s ease-in-out infinite;}
+  .planet.p2{width:110px;height:110px;background:radial-gradient(circle at 35% 30%, #9dfbe0, #2a9e88 70%);bottom:6%;right:-20px;box-shadow:0 0 50px rgba(60,220,180,.3);animation:float2 11s ease-in-out infinite;}
+  .planet.p3{width:70px;height:70px;background:radial-gradient(circle at 35% 30%, #d9b8ff, #7a4fcf 70%);top:60%;left:6%;box-shadow:0 0 40px rgba(150,100,255,.35);animation:float1 7s ease-in-out infinite;}
+  @keyframes float1{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
+  @keyframes float2{0%,100%{transform:translateY(0)}50%{transform:translateY(16px)}}
+
+  .screen{
+    position:absolute;inset:0;z-index:2;
+    display:none;
+    flex-direction:column;align-items:center;justify-content:center;
+    padding:24px;text-align:center;
+  }
+  .screen.active{display:flex;}
+
+  /* HUD */
+  #hud{
+    position:absolute;top:16px;left:16px;right:16px;z-index:5;
+    display:flex;justify-content:space-between;align-items:center;
+    font-family:'Baloo 2',sans-serif;font-weight:700;
+    pointer-events:none;
+  }
+  #hud.hidden{display:none;}
+  .hud-pill{
+    background:rgba(43,26,94,.85);
+    border:2px solid rgba(255,255,255,.15);
+    border-radius:100px;padding:8px 16px;
+    display:flex;align-items:center;gap:8px;font-size:18px;
+    backdrop-filter:blur(4px);
+  }
+  .hud-stars{color:var(--yellow);}
+  .dots{display:flex;gap:8px;}
+  .dot{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.35);transition:all .3s;}
+  .dot.done{background:var(--teal);border-color:var(--teal-dark);}
+  .dot.current{background:var(--yellow);border-color:var(--yellow-dark);transform:scale(1.25);}
+
+  /* Buttons */
+  .btn{
+    font-family:'Baloo 2',sans-serif;font-weight:700;font-size:20px;
+    border:none;border-radius:100px;padding:16px 36px;cursor:pointer;
+    color:var(--ink);background:var(--yellow);
+    box-shadow:0 8px 0 var(--yellow-dark);
+    transition:transform .08s ease;
+    touch-action:manipulation;
+  }
+  .btn:active{transform:translateY(6px);box-shadow:0 2px 0 var(--yellow-dark);}
+  .btn:focus-visible{outline:3px solid #fff;outline-offset:3px;}
+  .btn.secondary{background:var(--teal);box-shadow:0 8px 0 var(--teal-dark);}
+  .btn.purple{background:var(--purple);box-shadow:0 8px 0 var(--purple-dark);color:#fff;}
+
+  /* Cosmo mascot */
+  #cosmo-wrap{
+    position:absolute;bottom:14px;left:14px;z-index:6;
+    display:flex;align-items:flex-end;gap:10px;pointer-events:none;
+  }
+  #cosmo-wrap.hidden{display:none;}
+  #speech{
+    background:#fff;color:var(--ink);font-family:'Baloo 2',sans-serif;font-weight:600;
+    border-radius:18px;padding:10px 14px;max-width:210px;font-size:15px;
+    box-shadow:0 4px 0 rgba(0,0,0,.15);
+    position:relative;margin-bottom:14px;
+    animation:pop .25s ease;
+  }
+  #speech:after{
+    content:'';position:absolute;bottom:-9px;left:22px;
+    border-width:9px 9px 0 0;border-style:solid;border-color:#fff transparent transparent transparent;
+  }
+  @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  #cosmo{width:74px;height:auto;animation:bob 2.6s ease-in-out infinite;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3));}
+  #cosmo.happy{animation:jump .5s ease;}
+  #cosmo.sad{animation:wobble .5s ease;}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+  @keyframes jump{0%{transform:translateY(0)}30%{transform:translateY(-26px) rotate(-8deg)}60%{transform:translateY(0) rotate(6deg)}100%{transform:translateY(0)}}
+  @keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+
+  /* START SCREEN */
+  .logo-wrap{margin-bottom:8px;}
+  .logo-wrap img{width:150px;animation:bob 3s ease-in-out infinite;filter:drop-shadow(0 10px 10px rgba(0,0,0,.35));}
+  h1.title{font-size:44px;margin:6px 0 2px;letter-spacing:.5px;
+    background:linear-gradient(180deg,#fff, var(--yellow));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 4px 0 rgba(0,0,0,.15);
+  }
+  .subtitle{font-size:18px;font-weight:800;color:var(--teal);margin-bottom:26px;font-family:'Baloo 2',sans-serif;}
+
+  /* MAP */
+  .map-title{font-size:28px;margin-bottom:6px;}
+  .map-sub{opacity:.85;margin-bottom:26px;font-weight:700;}
+  .map-track{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;max-width:640px;}
+  .planet-card{
+    width:150px;background:var(--card);border-radius:var(--radius-md);
+    padding:18px 10px 16px;border:3px solid rgba(255,255,255,.08);
+    box-shadow:var(--shadow-pop);cursor:pointer;transition:transform .12s;
+    position:relative;
+  }
+  .planet-card:hover{transform:translateY(-4px);}
+  .planet-card:active{transform:translateY(2px);}
+  .planet-card .icon{font-size:46px;display:block;margin-bottom:8px;}
+  .planet-card .name{font-family:'Baloo 2',sans-serif;font-weight:700;font-size:16px;}
+  .planet-card .stars-earned{margin-top:6px;font-size:14px;color:var(--yellow);font-weight:800;}
+  .planet-card.locked{opacity:.45;cursor:not-allowed;}
+  .planet-card.locked:hover{transform:none;}
+  .planet-card .lock-badge{position:absolute;top:8px;right:10px;font-size:18px;}
+  .planet-card.done{border-color:var(--teal);}
+
+  /* GAME CONTAINERS */
+  .game-box{
+    width:min(560px, 92vw);
+    background:var(--card);
+    border-radius:var(--radius-lg);
+    padding:26px 22px 30px;
+    box-shadow:var(--shadow-pop);
+    border:3px solid rgba(255,255,255,.08);
+  }
+  .game-header{font-size:22px;margin-bottom:4px;}
+  .game-progress{font-size:14px;font-weight:800;color:var(--teal);margin-bottom:18px;}
+
+  /* MATH */
+  .math-question{
+    font-size:40px;font-weight:800;font-family:'Baloo 2',sans-serif;
+    background:rgba(255,255,255,.06);border-radius:var(--radius-sm);
+    padding:20px;margin-bottom:22px;letter-spacing:1px;
+  }
+  .choices{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;}
+  .choice-rock{
+    width:96px;height:96px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #a58cff, #6a45c9 75%);
+    border:none;color:#fff;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:26px;
+    cursor:pointer;box-shadow:0 6px 0 #4c2fa0;transition:transform .1s;
+  }
+  .choice-rock:active{transform:translateY(4px);box-shadow:0 2px 0 #4c2fa0;}
+  .choice-rock.correct{background:radial-gradient(circle at 35% 30%, #9dfbe0, #2a9e88 75%);box-shadow:0 6px 0 var(--teal-dark);}
+  .choice-rock.wrong{background:radial-gradient(circle at 35% 30%, #ffb3b1, var(--coral) 75%);box-shadow:0 6px 0 var(--coral-dark);}
+
+  /* MEMORY */
+  .memory-grid{display:grid;grid-template-columns:repeat(4, 74px);gap:10px;justify-content:center;margin-bottom:6px;}
+  .mem-card{
+    width:74px;height:74px;border-radius:14px;position:relative;cursor:pointer;
+    perspective:600px;
+  }
+  .mem-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .4s;}
+  .mem-card.flipped .mem-inner, .mem-card.matched .mem-inner{transform:rotateY(180deg);}
+  .mem-face{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;font-size:30px;}
+  .mem-back{background:linear-gradient(160deg, var(--purple), var(--purple-dark));border:2px solid rgba(255,255,255,.2);}
+  .mem-back:after{content:'✨';}
+  .mem-front{background:var(--white);color:var(--ink);transform:rotateY(180deg);flex-direction:column;font-size:26px;}
+  .mem-front small{font-family:'Baloo 2',sans-serif;font-size:10px;font-weight:700;margin-top:2px;}
+  .mem-card.matched .mem-front{background:#d6fff4;}
+
+  /* WORDS */
+  .word-emoji{font-size:70px;margin-bottom:10px;}
+  .word-slots{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+  .slot{width:44px;height:52px;border-radius:10px;background:rgba(255,255,255,.08);border:2px dashed rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;}
+  .slot.filled{background:rgba(255,255,255,.15);border-style:solid;}
+  .letters-pool{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+  .letter-tile{
+    width:46px;height:46px;border-radius:12px;background:var(--teal);color:var(--ink);border:none;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;cursor:pointer;
+    box-shadow:0 5px 0 var(--teal-dark);
+  }
+  .letter-tile:active{transform:translateY(3px);box-shadow:0 2px 0 var(--teal-dark);}
+  .letter-tile.used{visibility:hidden;}
+
+  .feedback-msg{min-height:26px;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:16px;margin-top:14px;}
+  .feedback-msg.ok{color:var(--teal);}
+  .feedback-msg.bad{color:var(--coral);}
+
+  /* END */
+  .end-stars{font-size:56px;margin:10px 0;letter-spacing:6px;}
+  #confetti-canvas{position:absolute;inset:0;z-index:8;pointer-events:none;}
+
+  @media (max-width:420px){
+    h1.title{font-size:34px;}
+    .memory-grid{grid-template-columns:repeat(4, 62px);}
+    .mem-card{width:62px;height:62px;}
+    .planet-card{width:120px;}
+    .game-box{padding:20px 14px 24px;}
+    #cosmo{width:56px;}
+    #speech{max-width:150px;font-size:13px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="stars-bg"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+  <div class="planet p1"></div>
+  <div class="planet p2"></div>
+  <div class="planet p3"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-pill hud-stars">⭐ <span id="hud-star-count">0</span></div>
+    <div class="hud-pill"><div class="dots" id="hud-dots"></div></div>
+  </div>
+
+  <div id="cosmo-wrap" class="hidden">
+    <div id="speech">¡Hola! Soy Cosmo 🚀</div>
+    <img id="cosmo" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'%3E%3Cellipse cx='60' cy='118' rx='26' ry='10' fill='%23000' opacity='.15'/%3E%3Cg%3E%3Ccircle cx='60' cy='58' r='40' fill='%23fff'/%3E%3Ccircle cx='60' cy='58' r='40' fill='none' stroke='%23dbe3ff' stroke-width='4'/%3E%3Ccircle cx='60' cy='60' r='27' fill='%23274b8f'/%3E%3Ccircle cx='50' cy='55' r='7' fill='%23fff'/%3E%3Ccircle cx='72' cy='55' r='7' fill='%23fff'/%3E%3Ccircle cx='51' cy='56' r='3.2' fill='%23162447'/%3E%3Ccircle cx='73' cy='56' r='3.2' fill='%23162447'/%3E%3Cpath d='M50 70 Q60 78 70 70' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Crect x='22' y='75' width='76' height='42' rx='18' fill='%23ff6e6c'/%3E%3Crect x='34' y='84' width='52' height='16' rx='8' fill='%23ffd65a'/%3E%3Ccircle cx='24' cy='95' r='13' fill='%23fff'/%3E%3Ccircle cx='96' cy='95' r='13' fill='%23fff'/%3E%3Crect x='40' y='112' width='16' height='22' rx='7' fill='%23b18cff'/%3E%3Crect x='64' y='112' width='16' height='22' rx='7' fill='%23b18cff'/%3E%3C/g%3E%3C/svg%3E" alt="Cosmo, la mascota astronauta">
+  </div>
+
+  <!-- START -->
+  <section class="screen active" id="screen-start">
+    <div class="logo-wrap">
+      <img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg%3E%3Cellipse cx='100' cy='170' rx='34' ry='9' fill='%23000' opacity='.15'/%3E%3Cpath d='M100 20c30 20 40 60 30 110 h-60 c-10-50 0-90 30-110z' fill='%23ff6e6c'/%3E%3Ccircle cx='100' cy='85' r='24' fill='%23dff3ff'/%3E%3Ccircle cx='100' cy='85' r='24' fill='none' stroke='%23274b8f' stroke-width='4'/%3E%3Cpath d='M60 150 100 130 140 150 120 180 80 180z' fill='%23ffd65a'/%3E%3Cpath d='M85 130 L70 175 L100 165z' fill='%23b18cff'/%3E%3Cpath d='M115 130 L130 175 L100 165z' fill='%23b18cff'/%3E%3C/g%3E%3C/svg%3E" alt="Cohete">
+    </div>
+    <h1 class="title">Aventura Espacial</h1>
+    <div class="subtitle">🌟 APRENDE JUGANDO 🌟</div>
+    <button class="btn" id="btn-play">🚀 ¡Empezar!</button>
+  </section>
+
+  <!-- MAP -->
+  <section class="screen" id="screen-map">
+    <h2 class="map-title">Elige un planeta</h2>
+    <div class="map-sub">Visita los 3 planetas y gana estrellas ⭐</div>
+    <div class="map-track">
+      <div class="planet-card" data-planet="math" id="card-math">
+        <span class="icon">🪐</span>
+        <div class="name">Planeta<br>Numeria</div>
+        <div class="stars-earned" id="stars-math">☆☆☆</div>
+      </div>
+      <div class="planet-card" data-planet="memory" id="card-memory">
+        <span class="icon">🌕</span>
+        <div class="name">Planeta<br>Fauna</div>
+        <div class="stars-earned" id="stars-memory">☆☆☆</div>
+      </div>
+      <div class="planet-card" data-planet="words" id="card-words">
+        <span class="icon">🌌</span>
+        <div class="name">Planeta<br>Léxico</div>
+        <div class="stars-earned" id="stars-words">☆☆☆</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MATH GAME -->
+  <section class="screen" id="screen-math">
+    <div class="game-box">
+      <h3 class="game-header">🪐 Planeta Numeria</h3>
+      <div class="game-progress" id="math-progress">Pregunta 1 de 6</div>
+      <div class="math-question" id="math-question">3 + 4 = ?</div>
+      <div class="choices" id="math-choices"></div>
+      <div class="feedback-msg" id="math-feedback"></div>
+    </div>
+  </section>
+
+  <!-- MEMORY GAME -->
+  <section class="screen" id="screen-memory">
+    <div class="game-box">
+      <h3 class="game-header">🌕 Planeta Fauna</h3>
+      <div class="game-progress" id="memory-progress">Encuentra las 6 parejas</div>
+      <div class="memory-grid" id="memory-grid"></div>
+      <div class="feedback-msg" id="memory-feedback"></div>
+    </div>
+  </section>
+
+  <!-- WORDS GAME -->
+  <section class="screen" id="screen-words">
+    <div class="game-box">
+      <h3 class="game-header">🌌 Planeta Léxico</h3>
+      <div class="game-progress" id="words-progress">Palabra 1 de 5</div>
+      <div class="word-emoji" id="word-emoji">☀️</div>
+      <div class="word-slots" id="word-slots"></div>
+      <div class="letters-pool" id="letters-pool"></div>
+      <div class="feedback-msg" id="words-feedback"></div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section class="screen" id="screen-end">
+    <h2 class="map-title">🎉 ¡Misión completa! 🎉</h2>
+    <div class="end-stars" id="end-stars">⭐⭐⭐</div>
+    <div class="map-sub" id="end-msg">¡Reuniste todas las estrellas del espacio!</div>
+    <button class="btn secondary" id="btn-restart">🔁 Jugar de nuevo</button>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Starfield background ---------- */
+  const bg = document.getElementById('stars-bg');
+  const ctx = bg.getContext('2d');
+  let stars = [];
+  function resizeCanvas(){
+    bg.width = innerWidth; bg.height = innerHeight;
+    document.getElementById('confetti-canvas').width = innerWidth;
+    document.getElementById('confetti-canvas').height = innerHeight;
+    stars = [];
+    const count = Math.floor((innerWidth*innerHeight)/9000);
+    for(let i=0;i<count;i++){
+      stars.push({
+        x: Math.random()*innerWidth,
+        y: Math.random()*innerHeight,
+        r: Math.random()*1.6+0.4,
+        speed: Math.random()*0.4+0.1,
+        tw: Math.random()*Math.PI*2
+      });
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  function drawStars(){
+    ctx.clearRect(0,0,bg.width,bg.height);
+    for(const s of stars){
+      s.tw += 0.03;
+      const alpha = 0.5 + Math.sin(s.tw)*0.5;
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(255,255,255,'+alpha.toFixed(2)+')';
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fill();
+      s.y += s.speed;
+      if(s.y > innerHeight){ s.y = 0; s.x = Math.random()*innerWidth; }
+    }
+    requestAnimationFrame(drawStars);
+  }
+  drawStars();
+
+  /* ---------- State ---------- */
+  const state = {
+    totalStars: 0,
+    planetStars: { math:0, memory:0, words:0 },
+    planetOrder: ['math','memory','words'],
+    unlocked: { math:true, memory:false, words:false }
+  };
+
+  const screens = document.querySelectorAll('.screen');
+  function showScreen(id){
+    screens.forEach(s=>s.classList.remove('active'));
+    document.getElementById('screen-'+id).classList.add('active');
+    const showHud = (id!=='start');
+    document.getElementById('hud').classList.toggle('hidden', !showHud);
+    document.getElementById('cosmo-wrap').classList.toggle('hidden', false);
+    updateHud();
+  }
+
+  function updateHud(){
+    document.getElementById('hud-star-count').textContent = state.totalStars;
+    const dotsWrap = document.getElementById('hud-dots');
+    dotsWrap.innerHTML = '';
+    state.planetOrder.forEach(p=>{
+      const d = document.createElement('div');
+      d.className = 'dot' + (state.planetStars[p] ? ' done' : '');
+      dotsWrap.appendChild(d);
+    });
+  }
+
+  function say(text, mood){
+    const bubble = document.getElementById('speech');
+    bubble.textContent = text;
+    bubble.style.animation = 'none';
+    void bubble.offsetWidth;
+    bubble.style.animation = 'pop .25s ease';
+    const cosmo = document.getElementById('cosmo');
+    if(mood){
+      cosmo.className = mood;
+      setTimeout(()=>{ cosmo.className=''; }, 550);
+    }
+  }
+
+  function starsToText(n){
+    let out='';
+    for(let i=0;i<3;i++) out += (i<n ? '⭐' : '☆');
+    return out;
+  }
+
+  function refreshMap(){
+    document.getElementById('stars-math').textContent = starsToText(state.planetStars.math);
+    document.getElementById('stars-memory').textContent = starsToText(state.planetStars.memory);
+    document.getElementById('stars-words').textContent = starsToText(state.planetStars.words);
+
+    document.getElementById('card-memory').classList.toggle('locked', !state.unlocked.memory);
+    document.getElementById('card-words').classList.toggle('locked', !state.unlocked.words);
+    document.getElementById('card-math').classList.toggle('done', state.planetStars.math>0);
+    document.getElementById('card-memory').classList.toggle('done', state.planetStars.memory>0);
+    document.getElementById('card-words').classList.toggle('done', state.planetStars.words>0);
+  }
+
+  function checkAllDone(){
+    return state.planetOrder.every(p=>state.planetStars[p]>0);
+  }
+
+  function finishPlanet(planetKey, starsEarned){
+    state.planetStars[planetKey] = starsEarned;
+    state.totalStars += starsEarned;
+    const idx = state.planetOrder.indexOf(planetKey);
+    if(idx>=0 && idx+1 < state.planetOrder.length){
+      state.unlocked[state.planetOrder[idx+1]] = true;
+    }
+    refreshMap();
+    updateHud();
+    if(checkAllDone()){
+      setTimeout(()=>{ showEnd(); }, 900);
+    } else {
+      setTimeout(()=>{ showScreen('map'); say('¡Bien hecho! Elige otro planeta 🌠','happy'); }, 900);
+    }
+  }
+
+  /* ---------- START / MAP navigation ---------- */
+  document.getElementById('btn-play').addEventListener('click', ()=>{
+    showScreen('map');
+    refreshMap();
+    say('Elige un planeta para empezar 🪐');
+  });
+
+  document.querySelectorAll('.planet-card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      const p = card.dataset.planet;
+      if(card.classList.contains('locked')){
+        say('¡Completa el planeta anterior primero! 🔒','sad');
+        return;
+      }
+      if(p==='math') startMath();
+      if(p==='memory') startMemory();
+      if(p==='words') startWords();
+    });
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', ()=>{
+    state.totalStars=0;
+    state.planetStars={math:0,memory:0,words:0};
+    state.unlocked={math:true,memory:false,words:false};
+    showScreen('start');
+  });
+
+  /* ================= MATH GAME ================= */
+  let mathState;
+  function genQuestion(level){
+    let a,b,op,answer;
+    op = level<3 ? (Math.random()<0.5?'+':'-') : (Math.random()<0.6?'x':'+');
+    if(op==='+'){
+      a = Math.floor(Math.random()* (5+level*2)) + 1;
+      b = Math.floor(Math.random()* (5+level*2)) + 1;
+      answer = a+b;
+    } else if(op==='-'){
+      a = Math.floor(Math.random()* (8+level*2)) + 3;
+      b = Math.floor(Math.random()*a);
+      answer = a-b;
+    } else {
+      a = Math.floor(Math.random()*5)+1;
+      b = Math.floor(Math.random()*5)+1;
+      answer = a*b;
+    }
+    const opSym = op==='x' ? '×' : op;
+    const wrongs = new Set();
+    while(wrongs.size<2){
+      let delta = Math.floor(Math.random()*5)-2;
+      if(delta===0) delta=3;
+      let w = answer+delta;
+      if(w<0) w = answer + Math.abs(delta) + 1;
+      if(w!==answer) wrongs.add(w);
+    }
+    const choices = [answer, ...wrongs];
+    for(let i=choices.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [choices[i],choices[j]] = [choices[j],choices[i]];
+    }
+    return { text: a+' '+opSym+' '+b+' = ?', answer, choices };
+  }
+
+  function startMath(){
+    mathState = { qIndex:0, total:6, correctCount:0, current:null };
+    showScreen('math');
+    say('¡Resuelve las operaciones para avanzar! ➕');
+    nextMathQuestion();
+  }
+  function nextMathQuestion(){
+    if(mathState.qIndex >= mathState.total){
+      const starsEarned = mathState.correctCount>=6 ? 3 : mathState.correctCount>=4 ? 2 : 1;
+      say(starsEarned===3 ? '¡Perfecto, matemático estelar! 🌟' : '¡Buen trabajo! 🚀','happy');
+      finishPlanet('math', starsEarned);
+      return;
+    }
+    mathState.qIndex++;
+    document.getElementById('math-progress').textContent = 'Pregunta '+mathState.qIndex+' de '+mathState.total;
+    const q = genQuestion(mathState.qIndex);
+    mathState.current = q;
+    document.getElementById('math-question').textContent = q.text;
+    const wrap = document.getElementById('math-choices');
+    wrap.innerHTML = '';
+    document.getElementById('math-feedback').textContent='';
+    document.getElementById('math-feedback').className='feedback-msg';
+    q.choices.forEach(c=>{
+      const b = document.createElement('button');
+      b.className = 'choice-rock';
+      b.textContent = c;
+      b.addEventListener('click', ()=> answerMath(b, c, q.answer));
+      wrap.appendChild(b);
+    });
+  }
+  function answerMath(btn, val, answer){
+    const buttons = document.querySelectorAll('#math-choices .choice-rock');
+    buttons.forEach(b=>b.disabled=true);
+    const fb = document.getElementById('math-feedback');
+    if(val===answer){
+      btn.classList.add('correct');
+      fb.textContent = '¡Correcto! 🎉';
+      fb.className = 'feedback-msg ok';
+      mathState.correctCount++;
+      say('¡Así se hace! 🚀','happy');
+    } else {
+      btn.classList.add('wrong');
+      buttons.forEach(b=>{ if(parseInt(b.textContent)===answer) b.classList.add('correct'); });
+      fb.textContent = 'Casi... la respuesta era '+answer;
+      fb.className = 'feedback-msg bad';
+      say('¡No te rindas, sigamos! 💪','sad');
+    }
+    setTimeout(nextMathQuestion, 1100);
+  }
+
+  /* ================= MEMORY GAME ================= */
+  const ANIMALS = [
+    {e:'🐶',n:'Perro'},{e:'🐱',n:'Gato'},{e:'🐰',n:'Conejo'},
+    {e:'🐻',n:'Oso'},{e:'🦁',n:'León'},{e:'🐸',n:'Rana'}
+  ];
+  let memoryState;
+  function startMemory(){
+    let deck = [];
+    ANIMALS.forEach((a,i)=>{ deck.push({...a, pairId:i}); deck.push({...a, pairId:i}); });
+    for(let i=deck.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [deck[i],deck[j]] = [deck[j],deck[i]];
+    }
+    memoryState = { deck, flipped:[], matched:0, tries:0, lock:false };
+    showScreen('memory');
+    say('Encuentra las parejas de animales 🐾');
+    document.getElementById('memory-feedback').textContent='';
+    const grid = document.getElementById('memory-grid');
+    grid.innerHTML='';
+    deck.forEach((card, idx)=>{
+      const el = document.createElement('div');
+      el.className='mem-card';
+      el.dataset.idx = idx;
+      el.innerHTML = '<div class="mem-inner">'+
+        '<div class="mem-face mem-back"></div>'+
+        '<div class="mem-face mem-front">'+card.e+'<small>'+card.n+'</small></div>'+
+      '</div>';
+      el.addEventListener('click', ()=> flipMemory(idx, el));
+      grid.appendChild(el);
+    });
+  }
+  function flipMemory(idx, el){
+    if(memoryState.lock) return;
+    if(el.classList.contains('flipped') || el.classList.contains('matched')) return;
+    if(memoryState.flipped.length>=2) return;
+    el.classList.add('flipped');
+    memoryState.flipped.push({idx, el});
+    if(memoryState.flipped.length===2){
+      memoryState.tries++;
+      const [c1,c2] = memoryState.flipped;
+      const card1 = memoryState.deck[c1.idx], card2 = memoryState.deck[c2.idx];
+      if(card1.pairId === card2.pairId){
+        c1.el.classList.add('matched');
+        c2.el.classList.add('matched');
+        memoryState.matched++;
+        memoryState.flipped = [];
+        say('¡Pareja encontrada! '+card1.n,'happy');
+        if(memoryState.matched === ANIMALS.length){
+          const starsEarned = memoryState.tries<=8 ? 3 : memoryState.tries<=12 ? 2 : 1;
+          setTimeout(()=>{
+            say('¡Encontraste todos los animales! 🐾','happy');
+            finishPlanet('memory', starsEarned);
+          }, 500);
+        }
+      } else {
+        memoryState.lock = true;
+        say('Sigue intentando 🔍');
+        setTimeout(()=>{
+          c1.el.classList.remove('flipped');
+          c2.el.classList.remove('flipped');
+          memoryState.flipped = [];
+          memoryState.lock = false;
+        }, 750);
+      }
+    }
+  }
+
+  /* ================= WORDS GAME ================= */
+  const WORDS = [
+    {w:'SOL', e:'☀️'}, {w:'LUNA', e:'🌙'}, {w:'GATO', e:'🐱'},
+    {w:'CASA', e:'🏠'}, {w:'FLOR', e:'🌸'}
+  ];
+  let wordsState;
+  function shuffleLetters(word){
+    let arr = word.split('');
+    for(let i=arr.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]]=[arr[j],arr[i]];
+    }
+    if(arr.join('')===word){ arr.reverse(); }
+    return arr;
+  }
+  function startWords(){
+    wordsState = { qIndex:0, total:WORDS.length, correctCount:0 };
+    showScreen('words');
+    say('Ordena las letras para formar la palabra 🔤');
+    nextWord();
+  }
+  function nextWord(){
+    if(wordsState.qIndex >= wordsState.total){
+      const starsEarned = wordsState.correctCount>=5 ? 3 : wordsState.correctCount>=3 ? 2 : 1;
+      say('¡Eres un genio de las palabras! 📚','happy');
+      finishPlanet('words', starsEarned);
+      return;
+    }
+    const item = WORDS[wordsState.qIndex];
+    wordsState.qIndex++;
+    document.getElementById('words-progress').textContent = 'Palabra '+wordsState.qIndex+' de '+wordsState.total;
+    document.getElementById('word-emoji').textContent = item.e;
+    document.getElementById('words-feedback').textContent='';
+    document.getElementById('words-feedback').className='feedback-msg';
+
+    const slotsWrap = document.getElementById('word-slots');
+    slotsWrap.innerHTML='';
+    const answer = item.w;
+    const filled = new Array(answer.length).fill(null);
+    for(let i=0;i<answer.length;i++){
+      const s = document.createElement('div');
+      s.className='slot';
+      slotsWrap.appendChild(s);
+    }
+    const letters = shuffleLetters(answer);
+    const poolWrap = document.getElementById('letters-pool');
+    poolWrap.innerHTML='';
+    let usedCount = 0;
+    letters.forEach((ltr, li)=>{
+      const b = document.createElement('button');
+      b.className='letter-tile';
+      b.textContent = ltr;
+      b.addEventListener('click', ()=>{
+        if(b.classList.contains('used')) return;
+        const nextEmpty = filled.findIndex(x=>x===null);
+        if(nextEmpty===-1) return;
+        filled[nextEmpty] = {ltr, li};
+        b.classList.add('used');
+        const slotEl = slotsWrap.children[nextEmpty];
+        slotEl.textContent = ltr;
+        slotEl.classList.add('filled');
+        usedCount++;
+        if(usedCount === answer.length){
+          checkWord(filled.map(f=>f.ltr).join(''), answer);
+        }
+      });
+      poolWrap.appendChild(b);
+    });
+  }
+  function checkWord(built, answer){
+    const fb = document.getElementById('words-feedback');
+    if(built === answer){
+      fb.textContent = '¡Correcto! Es '+answer;
+      fb.className='feedback-msg ok';
+      wordsState.correctCount++;
+      say('¡Muy bien! 🌟','happy');
+      setTimeout(nextWord, 1200);
+    } else {
+      fb.textContent = 'Casi... la palabra era '+answer;
+      fb.className='feedback-msg bad';
+      say('Vamos, tú puedes 💪','sad');
+      setTimeout(nextWord, 1400);
+    }
+  }
+
+  /* ================= END SCREEN + CONFETTI ================= */
+  function showEnd(){
+    showScreen('end');
+    document.getElementById('end-stars').textContent = '⭐'.repeat(Math.max(1,state.totalStars));
+    document.getElementById('end-msg').textContent = '¡Reuniste '+state.totalStars+' estrellas explorando el espacio!';
+    say('¡Eres un explorador estelar! 🏆','happy');
+    launchConfetti();
+  }
+  function launchConfetti(){
+    const c = document.getElementById('confetti-canvas');
+    const cctx = c.getContext('2d');
+    const colors = ['#ff6e6c','#ffd65a','#4fd6cc','#b18cff','#fff'];
+    let pieces = [];
+    for(let i=0;i<120;i++){
+      pieces.push({
+        x: Math.random()*c.width,
+        y: -20 - Math.random()*c.height,
+        w: 6+Math.random()*6,
+        h: 8+Math.random()*8,
+        color: colors[Math.floor(Math.random()*colors.length)],
+        speed: 2+Math.random()*3,
+        rot: Math.random()*360,
+        rotSpeed: (Math.random()-0.5)*10
+      });
+    }
+    let frames = 0;
+    function animate(){
+      cctx.clearRect(0,0,c.width,c.height);
+      pieces.forEach(p=>{
+        p.y += p.speed;
+        p.rot += p.rotSpeed;
+        if(p.y > c.height+20){ p.y = -20; p.x = Math.random()*c.width; }
+        cctx.save();
+        cctx.translate(p.x,p.y);
+        cctx.rotate(p.rot*Math.PI/180);
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+        cctx.restore();
+      });
+      frames++;
+      if(frames<260) requestAnimationFrame(animate);
+      else cctx.clearRect(0,0,c.width,c.height);
+    }
+    animate();
+  }
+
+  refreshMap();
+})();
+</script>
+</body>
+</html>
